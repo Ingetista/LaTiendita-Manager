@@ -55,6 +55,7 @@ fun AppNavigation(
             ProveedoresScreen(
                 proveedorViewModel = proveedorViewModel,
                 productoViewModel  = productoViewModel,
+                movimientoViewModel = movimientoViewModel,
                 onNavigateBack = { navController.popBackStack() }
             )
         }

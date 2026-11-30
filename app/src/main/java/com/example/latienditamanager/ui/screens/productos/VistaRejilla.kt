@@ -16,6 +16,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.latienditamanager.ui.theme.AmarilloAviso
 import com.example.latienditamanager.data.local.entity.ProductoEntity
 import com.example.latienditamanager.data.local.entity.ProveedorEntity
 import com.example.latienditamanager.data.local.entity.ProductoProveedorEntity
@@ -107,10 +108,19 @@ private fun FilaProducto(
     colorBorde: androidx.compose.ui.graphics.Color,
     onClick: () -> Unit
 ) {
-    val stockBajo   = producto.stockActual <= producto.stockMinimo
-    val colorFondo  = when {
-        stockBajo -> RojoAlerta.copy(alpha = 0.05f)
-        else      -> MaterialTheme.colorScheme.surface
+    val stockBajo        = producto.stockActual <= producto.stockMinimo
+    val proximaCaducidad = producto.fechaCaducidad?.let {
+        val dias = (it - System.currentTimeMillis()) / (1000 * 60 * 60 * 24)
+        dias in 0..30
+    } == true
+    val vencida = producto.fechaCaducidad?.let {
+        it < System.currentTimeMillis()
+    } == true
+
+    val colorFondo = when {
+        stockBajo || vencida -> RojoAlerta.copy(alpha = 0.05f)
+        proximaCaducidad     -> AmarilloAviso.copy(alpha = 0.08f)
+        else                 -> MaterialTheme.colorScheme.surface
     }
 
     Surface(

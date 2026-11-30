@@ -70,6 +70,19 @@ interface MovimientoDao {
         desde: Long,
         hasta: Long
     ): Double
+
+    @Query("""
+    SELECT COALESCE(SUM(ABS(cantidad)), 0)
+    FROM movimientos
+    WHERE codigoBarras = :codigoBarras
+    AND tipo = 'VENTA'
+    AND fecha BETWEEN :desde AND :hasta
+""")
+    fun totalVendidoFlow(
+        codigoBarras: String,
+        desde: Long,
+        hasta: Long
+    ): Flow<Double>
 }
 
 // Clase auxiliar para la query de más vendidos

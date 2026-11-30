@@ -59,4 +59,10 @@ class MovimientoRepository(
     suspend fun insertarMovimientoSolo(movimiento: MovimientoEntity) {
         movimientoDao.insertar(movimiento)
     }
+
+    fun totalVendidoDeProductoFlow(
+        codigoBarras: String,
+        desde: Long,
+        hasta: Long
+    ): Flow<Double> = movimientoDao.totalVendidoFlow(codigoBarras, desde, hasta)
 }

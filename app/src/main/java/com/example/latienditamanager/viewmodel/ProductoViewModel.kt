@@ -29,7 +29,18 @@ class ProductoViewModel(
                 initialValue = emptyList()
             )
 
-    val productos: StateFlow<List<ProductoEntity>> = _todosLosProductos
+    val productos: StateFlow<List<ProductoEntity>> = combine(
+        _todosLosProductos,
+        _textoBusqueda
+    ) { todos, texto ->
+        if (texto.isBlank()) todos
+        else todos.filter { it.nombre.contains(texto, ignoreCase = true) }
+    }
+        .stateIn(
+            scope        = viewModelScope,
+            started      = SharingStarted.Eagerly,
+            initialValue = emptyList()
+        )
 
     // Alertas de stock bajo para el dashboard
     val stockBajo: StateFlow<List<ProductoEntity>> = productoRepository.stockBajo

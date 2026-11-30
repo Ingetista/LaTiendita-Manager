@@ -13,6 +13,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.latienditamanager.data.local.entity.ProveedorEntity
 import com.example.latienditamanager.ui.theme.RojoAlerta
+import com.example.latienditamanager.viewmodel.MovimientoViewModel
 import com.example.latienditamanager.viewmodel.ProductoViewModel
 import com.example.latienditamanager.viewmodel.ProveedorViewModel
 
@@ -21,6 +22,7 @@ import com.example.latienditamanager.viewmodel.ProveedorViewModel
 fun ProveedoresScreen(
     proveedorViewModel: ProveedorViewModel,
     productoViewModel: ProductoViewModel,
+    movimientoViewModel:MovimientoViewModel,
     onNavigateBack: () -> Unit
 ) {
     val proveedores by proveedorViewModel.proveedores.collectAsState()
@@ -113,6 +115,7 @@ fun ProveedoresScreen(
             esNuevo            = false,
             proveedorViewModel = proveedorViewModel,
             productoViewModel  = productoViewModel,
+            movimientoViewModel = movimientoViewModel,
             onGuardar = { actualizado ->
                 proveedorViewModel.actualizar(actualizado)
                 proveedorSeleccionado = null
@@ -132,6 +135,7 @@ fun ProveedoresScreen(
             esNuevo   = true,
             proveedorViewModel = proveedorViewModel,
             productoViewModel  = productoViewModel,
+            movimientoViewModel = movimientoViewModel,
             onGuardar = { nuevo ->
                 proveedorViewModel.insertar(nuevo)
                 mostrarDialogoNuevo = false

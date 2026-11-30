@@ -74,4 +74,7 @@ class MovimientoViewModel(
             set(Calendar.MILLISECOND, 0)
         }.timeInMillis
     }
+
+    fun ventasDeProductoEnRango(codigoBarras: String, desde: Long, hasta: Long): Flow<Double> =
+        movimientoRepository.totalVendidoDeProductoFlow(codigoBarras, desde, hasta)
 }
