@@ -14,5 +14,7 @@ data class ProductoEntity(
     val unidadMedida: String = "ud",    // ud, kg, L, etc.
     val fechaCaducidad: Long? = null,   // Epoch millis — null si no caduca
     val activo: Boolean = true,
-    val impuesto: Double = 0.0 // Para archivar sin borrar
+    val impuesto: Double = 0.0, // Para archivar sin borrar
+    val precioCompra: Double = 0.0,
+    val precioVenta: Double = 0.0
 )

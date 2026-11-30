@@ -38,6 +38,12 @@ fun DialogoProducto(
     var stockActual  by remember { mutableStateOf(producto.stockActual.toString()) }
     var stockMinimo  by remember { mutableStateOf(producto.stockMinimo.toString()) }
     var unidad       by remember { mutableStateOf(producto.unidadMedida) }
+    var precioCompra by remember { mutableStateOf(
+        if (producto.precioCompra == 0.0) "" else producto.precioCompra.toString()
+    ) }
+    var precioVenta by remember { mutableStateOf(
+        if (producto.precioVenta == 0.0) "" else producto.precioVenta.toString()
+    ) }
     var fechaCad     by remember { mutableStateOf(
         producto.fechaCaducidad?.let {
             SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(it))
@@ -195,6 +201,30 @@ fun DialogoProducto(
                     )
                 )
 
+                // Campo Precio Compra-Venta
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value         = precioCompra,
+                        onValueChange = { precioCompra = it },
+                        label         = { Text("Precio compra (€)") },
+                        modifier      = Modifier.weight(1f),
+                        singleLine    = true,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Decimal
+                        )
+                    )
+                    OutlinedTextField(
+                        value         = precioVenta,
+                        onValueChange = { precioVenta = it },
+                        label         = { Text("Precio venta (€)") },
+                        modifier      = Modifier.weight(1f),
+                        singleLine    = true,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Decimal
+                        )
+                    )
+                }
+
                 // — Proveedor y entrada — solo en edición
                 if (!esNuevo) {
                     HorizontalDivider()
@@ -275,7 +305,9 @@ fun DialogoProducto(
                                     stockMinimo    = stockMinimo.toDoubleOrNull() ?: 0.0,
                                     unidadMedida   = unidad.ifBlank { "ud" },
                                     fechaCaducidad = parsearFechaDialogo(fechaCad),
-                                    impuesto       = impuesto.toDoubleOrNull() ?: 0.0
+                                    impuesto       = impuesto.toDoubleOrNull() ?: 0.0,
+                                    precioCompra   = precioCompra.toDoubleOrNull() ?: 0.0,   // ← nuevo
+                                    precioVenta    = precioVenta.toDoubleOrNull() ?: 0.0     // ← nuevo
                                 )
                             )
                         }

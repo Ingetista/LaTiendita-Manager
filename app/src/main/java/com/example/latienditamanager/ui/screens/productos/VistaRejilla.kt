@@ -20,6 +20,10 @@ import com.example.latienditamanager.data.local.entity.ProductoEntity
 import com.example.latienditamanager.data.local.entity.ProveedorEntity
 import com.example.latienditamanager.data.local.entity.ProductoProveedorEntity
 import com.example.latienditamanager.ui.theme.*
+import java.text.SimpleDateFormat
+import java.util.*
+import java.util.Date
+
 
 // Anchos de cada columna
 private val anchoProducto    = 180.dp
@@ -28,6 +32,7 @@ private val anchoProveedor   = 130.dp
 private val anchoCompra      = 90.dp
 private val anchoVenta       = 90.dp
 private val anchoImpuesto    = 80.dp
+private val anchoCaducidad = 100.dp
 
 @Composable
 fun VistaRejilla(
@@ -90,6 +95,7 @@ private fun FilaCabecera(
         CeldaCabecera("P. Compra",       anchoCompra)
         CeldaCabecera("P. Venta",        anchoVenta)
         CeldaCabecera("Impuesto (%)",    anchoImpuesto)
+        CeldaCabecera("Caducidad", anchoCaducidad)
     }
 }
 
@@ -136,16 +142,20 @@ private fun FilaProducto(
                 ancho = anchoProveedor,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            // Precio compra
+            // Precio compra — ahora desde el producto
             CeldaDato(
-                texto      = relacion?.let { "€${"%.2f".format(it.precioCompra)}" } ?: "—",
+                texto      = if (producto.precioCompra > 0)
+                    "€${"%.2f".format(producto.precioCompra)}"
+                else "—",
                 ancho      = anchoCompra,
                 alineacion = TextAlign.End,
                 color      = MaterialTheme.colorScheme.onSurface
             )
-            // Precio venta
+// Precio venta — ahora desde el producto
             CeldaDato(
-                texto      = relacion?.let { "€${"%.2f".format(it.precioVenta)}" } ?: "—",
+                texto      = if (producto.precioVenta > 0)
+                    "€${"%.2f".format(producto.precioVenta)}"
+                else "—",
                 ancho      = anchoVenta,
                 alineacion = TextAlign.End,
                 color      = MaterialTheme.colorScheme.onSurface
@@ -158,6 +168,14 @@ private fun FilaProducto(
                 ancho      = anchoImpuesto,
                 alineacion = TextAlign.End,
                 color      = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            // Caducidad
+            CeldaDato(
+                texto = producto.fechaCaducidad?.let { formatearFecha(it) } ?: "—",
+                ancho = anchoCaducidad,
+                alineacion = TextAlign.Center,
+                color = producto.fechaCaducidad?.let { colorCaducidad(it) }
+                    ?: MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -203,3 +221,16 @@ private fun CeldaDato(
 private fun formatearDecimal(valor: Double): String =
     if (valor == valor.toLong().toDouble()) valor.toLong().toString()
     else String.format("%.2f", valor)
+
+private fun formatearFecha(epoch: Long): String =
+    SimpleDateFormat("dd/MM/yy", Locale.getDefault()).format(Date(epoch))
+
+private fun colorCaducidad(epoch: Long): androidx.compose.ui.graphics.Color {
+    val diasRestantes = (epoch - System.currentTimeMillis()) / (1000 * 60 * 60 * 24)
+    return when {
+        diasRestantes < 0   -> RojoAlerta
+        diasRestantes <= 7  -> RojoAlerta
+        diasRestantes <= 30 -> AmarilloAviso
+        else                -> VerdeStock
+    }
+}
