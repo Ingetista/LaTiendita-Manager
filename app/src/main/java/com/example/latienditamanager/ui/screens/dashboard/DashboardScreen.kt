@@ -1,7 +1,9 @@
 package com.example.latienditamanager.ui.screens.dashboard
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -9,13 +11,22 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.latienditamanager.R
 import com.example.latienditamanager.navigation.Rutas
 import com.example.latienditamanager.ui.theme.*
 import com.example.latienditamanager.viewmodel.MovimientoViewModel
 import com.example.latienditamanager.viewmodel.ProductoViewModel
+import androidx.compose.foundation.background
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import com.example.latienditamanager.ui.theme.AzulOscuro
+import com.example.latienditamanager.ui.theme.AzulPrincipal
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -29,27 +40,50 @@ fun DashboardScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            text = "La Tienditamanager",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "Panel de inventario",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f)
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor    = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary
+            Box(
+                modifier = Modifier.background(
+                    Brush.linearGradient(
+                        colors = listOf(AzulPrincipal, AzulOscuro),
+                        start  = Offset(0f, 0f),
+                        end    = Offset(Float.POSITIVE_INFINITY, 0f)
+                    )
                 )
-            )
-        }
+            ) {
+                TopAppBar(
+                    title = {
+                        Row(
+                            verticalAlignment      = Alignment.CenterVertically,
+                            horizontalArrangement  = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Image(
+                                painter            = painterResource(id = R.drawable.logo_tiendita),
+                                contentDescription = "Logo La Tiendita",
+                                modifier           = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape),
+                                contentScale       = ContentScale.Crop
+                            )
+                            Column {
+                                Text(
+                                    text       = "La Tiendita",
+                                    style      = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text  = "Panel de inventario",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f)
+                                )
+                            }
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor    = androidx.compose.ui.graphics.Color.Transparent,
+                        titleContentColor = MaterialTheme.colorScheme.onPrimary
+                    )
+                )
+            }
+        },
     ) { paddingValues ->
         Column(
             modifier = Modifier

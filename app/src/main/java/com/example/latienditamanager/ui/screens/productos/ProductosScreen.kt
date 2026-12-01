@@ -21,6 +21,7 @@ import java.text.SimpleDateFormat
 import java.util.*
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.ViewList
+import com.example.latienditamanager.ui.components.AppTopBar
 
 private enum class VistaProductos { LISTA, REJILLA }
 
@@ -45,40 +46,25 @@ fun ProductosScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(text = "Productos", fontWeight = FontWeight.Bold)
-                },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Volver")
-                    }
-                },
-                actions = {
-                    // Toggle de vista
-                    IconButton(onClick = {
-                        vistaActual = if (vistaActual == VistaProductos.LISTA)
-                            VistaProductos.REJILLA else VistaProductos.LISTA
-                    }) {
+            AppTopBar(
+                titulo        = "Productos",
+                onNavigateBack = onNavigateBack,
+                acciones      = {
+                    IconButton(onClick = { vistaActual = if (vistaActual == VistaProductos.LISTA)
+                        VistaProductos.REJILLA else VistaProductos.LISTA }) {
                         Icon(
                             imageVector = if (vistaActual == VistaProductos.LISTA)
                                 Icons.Default.GridView else Icons.Default.ViewList,
                             contentDescription = "Cambiar vista",
-                            tint = MaterialTheme.colorScheme.onPrimary
+                            tint = TextoBlanco
                         )
                     }
                     IconButton(onClick = { mostrarDialogoNuevo = true }) {
-                        Icon(Icons.Default.Add, contentDescription = "Añadir producto")
+                        Icon(Icons.Default.Add, contentDescription = "Añadir", tint = TextoBlanco)
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor             = MaterialTheme.colorScheme.primary,
-                    titleContentColor          = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor     = MaterialTheme.colorScheme.onPrimary
-                )
+                }
             )
-        }
+        },
     ) { paddingValues ->
         Column(
             modifier = Modifier

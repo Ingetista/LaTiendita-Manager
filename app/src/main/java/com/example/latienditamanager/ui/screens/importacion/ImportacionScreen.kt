@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.latienditamanager.ui.components.AppTopBar
 import com.example.latienditamanager.ui.theme.*
 import com.example.latienditamanager.viewmodel.EstadoImportacion
 import com.example.latienditamanager.viewmodel.ImportacionViewModel
@@ -43,22 +44,11 @@ fun ImportacionScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Text("Importar CSV", fontWeight = FontWeight.Bold)
-                },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Volver")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor             = MaterialTheme.colorScheme.primary,
-                    titleContentColor          = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+            AppTopBar(
+                titulo         = "Importar CSV",
+                onNavigateBack = onNavigateBack
             )
-        }
+        },
     ) { paddingValues ->
         Column(
             modifier = Modifier

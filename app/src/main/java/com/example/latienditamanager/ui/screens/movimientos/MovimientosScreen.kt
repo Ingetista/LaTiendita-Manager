@@ -15,6 +15,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.latienditamanager.data.local.entity.MovimientoEntity
 import com.example.latienditamanager.data.local.entity.TipoMovimiento
+import com.example.latienditamanager.ui.components.AppTopBar
 import com.example.latienditamanager.ui.theme.*
 import com.example.latienditamanager.viewmodel.MovimientoViewModel
 import java.text.SimpleDateFormat
@@ -35,22 +36,11 @@ fun MovimientosScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Text("Movimientos", fontWeight = FontWeight.Bold)
-                },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Volver")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor             = MaterialTheme.colorScheme.primary,
-                    titleContentColor          = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+            AppTopBar(
+                titulo         = "Movimientos",
+                onNavigateBack = onNavigateBack
             )
-        }
+        },
     ) { paddingValues ->
         LazyColumn(
             modifier = Modifier

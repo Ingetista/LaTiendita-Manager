@@ -12,7 +12,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.latienditamanager.data.local.entity.ProveedorEntity
+import com.example.latienditamanager.ui.components.AppTopBar
 import com.example.latienditamanager.ui.theme.RojoAlerta
+import com.example.latienditamanager.ui.theme.TextoBlanco
 import com.example.latienditamanager.viewmodel.MovimientoViewModel
 import com.example.latienditamanager.viewmodel.ProductoViewModel
 import com.example.latienditamanager.viewmodel.ProveedorViewModel
@@ -32,31 +34,20 @@ fun ProveedoresScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = "Proveedores",
-                        fontWeight = FontWeight.Bold
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Volver")
-                    }
-                },
-                actions = {
+            AppTopBar(
+                titulo         = "Proveedores",
+                onNavigateBack = onNavigateBack,
+                acciones       = {
                     IconButton(onClick = { mostrarDialogoNuevo = true }) {
-                        Icon(Icons.Default.Add, contentDescription = "Añadir proveedor")
+                        Icon(
+                            imageVector        = Icons.Default.Add,
+                            contentDescription = "Añadir proveedor",
+                            tint               = TextoBlanco
+                        )
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor             = MaterialTheme.colorScheme.primary,
-                    titleContentColor          = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor     = MaterialTheme.colorScheme.onPrimary
-                )
+                }
             )
-        }
+        },
     ) { paddingValues ->
         if (proveedores.isEmpty()) {
             Box(
