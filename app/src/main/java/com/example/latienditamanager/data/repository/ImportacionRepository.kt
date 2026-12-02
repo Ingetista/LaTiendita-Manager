@@ -6,6 +6,8 @@ import com.example.latienditamanager.data.local.dao.MovimientoDao
 import com.example.latienditamanager.data.local.dao.ProductoDao
 import com.example.latienditamanager.util.CsvParser
 import com.example.latienditamanager.util.HioposMapper
+import com.example.latienditamanager.util.ImportadorRespaldo
+import com.example.latienditamanager.util.ExportadorCsv
 
 sealed class ResultadoImportacion {
     data class Exito(
@@ -27,44 +29,71 @@ class ImportacionRepository(
         fechaImportacion: Long = System.currentTimeMillis()
     ): ResultadoImportacion {
 
-        // 1. Parsear el archivo
+        // Leer primera línea para detectar tipo
+        val primeraLinea = context.contentResolver
+            .openInputStream(uri)
+            ?.bufferedReader(Charsets.UTF_8)
+            ?.readLine() ?: return ResultadoImportacion.Error("No se pudo leer el archivo")
+
+        // Redirigir según tipo
+        if (ExportadorCsv.esRespaldo(primeraLinea)) {
+            return importarRespaldo(context, uri)
+        }
+
+        // Flujo normal de Hiopos
         val filas = CsvParser.parsear(context, uri).getOrElse {
-            return ResultadoImportacion.Error(
-                "No se pudo leer el archivo: ${it.message}"
-            )
+            return ResultadoImportacion.Error("No se pudo leer el archivo: ${it.message}")
         }
 
-        if (filas.isEmpty()) {
-            return ResultadoImportacion.Error(
-                "El archivo no contiene ventas válidas"
-            )
-        }
+        if (filas.isEmpty())
+            return ResultadoImportacion.Error("El archivo no contiene ventas válidas")
 
-        // 2. Obtener productos ya existentes en la BD
         val existentes = productoDao.obtenerTodosUnaSola()
-            .map { it.codigoBarras }
-            .toSet()
+            .map { it.codigoBarras }.toSet()
 
-        // 3. Mapear filas a entidades
-        val resultado = HioposMapper.mapear(filas, existentes, fechaImportacion)
+        val mapeado = HioposMapper.mapear(filas, existentes, fechaImportacion)
 
-        // 4. Persistir en orden: primero productos nuevos, luego movimientos
-        if (resultado.productosNuevos.isNotEmpty()) {
-            productoDao.insertarTodos(resultado.productosNuevos)
-        }
+        if (mapeado.productosNuevos.isNotEmpty())
+            productoDao.insertarTodos(mapeado.productosNuevos)
 
-        resultado.movimientos.forEach { movimiento ->
+        mapeado.movimientos.forEach { movimiento ->
             val producto = productoDao.obtenerPorCodigo(movimiento.codigoBarras)
                 ?: return@forEach
-
-            val nuevoStock = producto.stockActual - movimiento.cantidad
-            productoDao.actualizar(producto.copy(stockActual = nuevoStock))
+            productoDao.incrementarStock(movimiento.codigoBarras, -movimiento.cantidad)
             movimientoDao.insertar(movimiento)
         }
 
         return ResultadoImportacion.Exito(
-            productosNuevos        = resultado.productosNuevos.size,
-            movimientosRegistrados = resultado.movimientos.size
+            productosNuevos        = mapeado.productosNuevos.size,
+            movimientosRegistrados = mapeado.movimientos.size
         )
     }
+
+    suspend fun importarRespaldo(
+        context: Context,
+        uri: Uri
+    ): ResultadoImportacion {
+        val resultado = ImportadorRespaldo.importar(context, uri).getOrElse {
+            return ResultadoImportacion.Error("No se pudo leer el respaldo: ${it.message}")
+        }
+
+        if (resultado.productos.isEmpty())
+            return ResultadoImportacion.Error("El archivo no contiene productos válidos")
+
+        // Insertar o reemplazar cada producto
+        productoDao.insertarTodos(resultado.productos)
+
+        // Vincular proveedores por nombre si existen en la BD
+        resultado.proveedoresNombre.forEach { (codigoBarras, nombreProveedor) ->
+            // El proveedor debe existir previamente en la BD
+            // La vinculación por nombre la haremos en el ViewModel
+        }
+
+        return ResultadoImportacion.Exito(
+            productosNuevos        = resultado.productos.size,
+            movimientosRegistrados = 0
+        )
+    }
+
 }
+

@@ -21,6 +21,7 @@ import java.text.SimpleDateFormat
 import java.util.*
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.ViewList
+import androidx.compose.ui.platform.LocalContext
 import com.example.latienditamanager.ui.components.AppTopBar
 
 private enum class VistaProductos { LISTA, REJILLA }
@@ -50,6 +51,22 @@ fun ProductosScreen(
                 titulo        = "Productos",
                 onNavigateBack = onNavigateBack,
                 acciones      = {
+                    // Exportar
+                    val context = LocalContext.current
+                    val todasRelaciones by proveedorViewModel
+                        .todasLasRelaciones()
+                        .collectAsState(initial = emptyList())
+
+                    IconButton(onClick = {
+                        productoViewModel.exportar(context, proveedores, todasRelaciones)
+                    }) {
+                        Icon(
+                            imageVector        = Icons.Default.Share,
+                            contentDescription = "Exportar inventario",
+                            tint               = TextoBlanco
+                        )
+                    }
+                    // Toglle Vista Grid
                     IconButton(onClick = { vistaActual = if (vistaActual == VistaProductos.LISTA)
                         VistaProductos.REJILLA else VistaProductos.LISTA }) {
                         Icon(

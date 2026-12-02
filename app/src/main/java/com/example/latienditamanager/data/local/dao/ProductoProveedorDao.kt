@@ -37,4 +37,7 @@ interface ProductoProveedorDao {
         LIMIT 1
     """)
     suspend fun obtenerPrincipalDe(codigoBarras: String): ProductoProveedorEntity?
+
+    @Query("SELECT * FROM producto_proveedor")
+    fun obtenerTodas(): Flow<List<ProductoProveedorEntity>>
 }

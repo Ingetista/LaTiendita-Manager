@@ -2,6 +2,7 @@ package com.example.latienditamanager.data.repository
 
 import com.example.latienditamanager.data.local.dao.ProductoDao
 import com.example.latienditamanager.data.local.entity.ProductoEntity
+import com.example.latienditamanager.data.local.entity.ProductoProveedorEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.onEach
 
@@ -40,5 +41,7 @@ class ProductoRepository(private val productoDao: ProductoDao) {
     suspend fun incrementarStock(codigoBarras: String, cantidad: Double) =
         productoDao.incrementarStock(codigoBarras, cantidad)
 
+    suspend fun obtenerTodosParaExportar(): List<ProductoEntity> =
+        productoDao.obtenerTodosUnaSola()
 
 }

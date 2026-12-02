@@ -66,4 +66,6 @@ class ProveedorViewModel(
 
     fun obtenerProveedorPrincipalDeProducto(codigoBarras: String) =
         proveedorRepository.proveedoresDe(codigoBarras)
+
+    fun todasLasRelaciones() = proveedorRepository.todasLasRelaciones()
 }

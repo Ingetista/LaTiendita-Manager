@@ -7,6 +7,7 @@ import com.example.latienditamanager.data.local.entity.ProductoEntity
 import com.example.latienditamanager.data.local.entity.TipoMovimiento
 import com.example.latienditamanager.data.repository.MovimientoRepository
 import com.example.latienditamanager.data.repository.ProductoRepository
+import com.example.latienditamanager.util.ExportadorCsv
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
@@ -105,5 +106,14 @@ class ProductoViewModel(
         )
 
         android.util.Log.d("ENTRADA", ">>> Movimiento insertado OK")
+    }
+
+    fun exportar(
+        context: android.content.Context,
+        proveedores: List<com.example.latienditamanager.data.local.entity.ProveedorEntity>,
+        relaciones: List<com.example.latienditamanager.data.local.entity.ProductoProveedorEntity>
+    ) = viewModelScope.launch {
+        val todosLosProductos = productoRepository.obtenerTodosParaExportar()
+        ExportadorCsv.exportar(context, todosLosProductos, proveedores, relaciones)
     }
 }

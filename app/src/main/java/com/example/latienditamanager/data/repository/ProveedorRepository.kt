@@ -44,4 +44,7 @@ class ProveedorRepository(
 
     suspend fun proveedorPrincipalDe(codigoBarras: String): ProductoProveedorEntity? =
         productoProveedorDao.obtenerPrincipalDe(codigoBarras)
+
+    fun todasLasRelaciones(): Flow<List<ProductoProveedorEntity>> =
+        productoProveedorDao.obtenerTodas()
 }
