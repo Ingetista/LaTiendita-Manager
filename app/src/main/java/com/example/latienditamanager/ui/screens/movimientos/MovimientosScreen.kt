@@ -18,6 +18,7 @@ import com.example.latienditamanager.data.local.entity.TipoMovimiento
 import com.example.latienditamanager.ui.components.AppTopBar
 import com.example.latienditamanager.ui.theme.*
 import com.example.latienditamanager.viewmodel.MovimientoViewModel
+import com.example.latienditamanager.viewmodel.ProductoViewModel
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -25,14 +26,27 @@ import java.util.*
 @Composable
 fun MovimientosScreen(
     movimientoViewModel: MovimientoViewModel,
+    productoViewModel: ProductoViewModel,
     onNavigateBack: () -> Unit
 ) {
     val movimientos  by movimientoViewModel.movimientos.collectAsState()
     val masVendidos  by movimientoViewModel.masVendidos.collectAsState()
     val desde        by movimientoViewModel.desde.collectAsState()
     val hasta        by movimientoViewModel.hasta.collectAsState()
-
+    val productos by productoViewModel.productos.collectAsState()
+    var textoBusqueda by remember { mutableStateOf("") }
     var mostrarDialogoFechas by remember { mutableStateOf(false) }
+    val nombrePorCodigo = remember(productos) {
+        productos.associate { it.codigoBarras to it.nombre }
+    }
+    val movimientosFiltrados = remember(movimientos, textoBusqueda, nombrePorCodigo) {
+        if (textoBusqueda.isBlank()) movimientos
+        else movimientos.filter { movimiento ->
+            val nombre = nombrePorCodigo[movimiento.codigoBarras] ?: movimiento.codigoBarras
+            nombre.contains(textoBusqueda, ignoreCase = true)
+        }
+    }
+
 
     Scaffold(
         topBar = {
@@ -100,6 +114,28 @@ fun MovimientosScreen(
                 }
             }
 
+            // — Barra de búsqueda —
+            item {
+                OutlinedTextField(
+                    value         = textoBusqueda,
+                    onValueChange = { textoBusqueda = it },
+                    modifier      = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    placeholder   = { Text("Buscar producto...") },
+                    leadingIcon   = { Icon(Icons.Default.Search, contentDescription = null) },
+                    trailingIcon  = {
+                        if (textoBusqueda.isNotBlank()) {
+                            IconButton(onClick = { textoBusqueda = "" }) {
+                                Icon(Icons.Default.Close, contentDescription = "Limpiar")
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape      = MaterialTheme.shapes.medium
+                )
+            }
+
             // — Ranking más vendidos —
             if (masVendidos.isNotEmpty()) {
                 item {
@@ -121,7 +157,7 @@ fun MovimientosScreen(
                         itemsIndexed(masVendidos.take(10)) { index, resumen ->
                             CardMasVendido(
                                 posicion      = index + 1,
-                                codigoBarras  = resumen.codigoBarras,
+                                nombre       = nombrePorCodigo[resumen.codigoBarras] ?: resumen.codigoBarras,
                                 totalVendido  = resumen.totalVendido
                             )
                         }
@@ -145,23 +181,26 @@ fun MovimientosScreen(
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text  = "${movimientos.size} registros",
+                        text  = "${movimientosFiltrados.size} registros",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
 
-            if (movimientos.isEmpty()) {
+            if (movimientosFiltrados.isEmpty()) {
                 item {
                     Box(
-                        modifier        = Modifier
+                        modifier         = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 40.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text  = "No hay movimientos en este periodo.",
+                            text  = if (textoBusqueda.isBlank())
+                                "No hay movimientos en este periodo."
+                            else
+                                "No se encontró \"$textoBusqueda\".",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -169,15 +208,13 @@ fun MovimientosScreen(
                 }
             } else {
                 items(
-                    items = movimientos,
+                    items = movimientosFiltrados,
                     key   = { it.id }
                 ) { movimiento ->
                     FilaMovimiento(
-                        movimiento = movimiento,
-                        modifier   = Modifier.padding(
-                            horizontal = 16.dp,
-                            vertical   = 4.dp
-                        )
+                        movimiento     = movimiento,
+                        nombreProducto = nombrePorCodigo[movimiento.codigoBarras] ?: movimiento.codigoBarras,
+                        modifier       = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                     )
                 }
             }
@@ -202,7 +239,7 @@ fun MovimientosScreen(
 @Composable
 private fun CardMasVendido(
     posicion: Int,
-    codigoBarras: String,
+    nombre: String,
     totalVendido: Double
 ) {
     Card(
@@ -222,7 +259,7 @@ private fun CardMasVendido(
                 color      = MaterialTheme.colorScheme.primary
             )
             Text(
-                text       = codigoBarras,
+                text       = nombre,
                 style      = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.Medium,
                 maxLines   = 2
@@ -240,6 +277,7 @@ private fun CardMasVendido(
 @Composable
 private fun FilaMovimiento(
     movimiento: MovimientoEntity,
+    nombreProducto: String,
     modifier: Modifier = Modifier
 ) {
     val esEntrada = movimiento.tipo == TipoMovimiento.ENTRADA ||
@@ -316,7 +354,7 @@ private fun FilaMovimiento(
                 }
             }
             Text(
-                text  = movimiento.codigoBarras,
+                text  = nombreProducto,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

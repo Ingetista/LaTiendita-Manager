@@ -22,6 +22,8 @@ import com.example.latienditamanager.data.local.entity.ProductoProveedorEntity
 import com.example.latienditamanager.data.local.entity.ProveedorEntity
 import com.example.latienditamanager.ui.theme.RojoAlerta
 import com.example.latienditamanager.ui.theme.VerdeStock
+import com.example.latienditamanager.ui.theme.AmarilloAviso
+import java.text.SimpleDateFormat
 import com.example.latienditamanager.viewmodel.MovimientoViewModel
 import com.example.latienditamanager.viewmodel.ProductoViewModel
 import com.example.latienditamanager.viewmodel.ProveedorViewModel
@@ -200,6 +202,7 @@ fun DialogoProveedor(
                             stockMinimo   = producto?.stockMinimo ?: 0.0,
                             unidad        = producto?.unidadMedida ?: "ud",
                             totalVendido  = totalVendido,
+                            fechaCaducidad = producto?.fechaCaducidad,
                             onDesvincular = {
                                 proveedorViewModel.desvincularProducto(relacion)
                             }
@@ -285,6 +288,7 @@ private fun FilaProductoAnalisis(
     stockMinimo: Double,
     unidad: String,
     totalVendido: Double,
+    fechaCaducidad: Long?,
     onDesvincular: () -> Unit
 ) {
     val convienePedir = stockActual <= 1.5 * stockMinimo
@@ -341,16 +345,36 @@ private fun FilaProductoAnalisis(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Nombre — weight para ocupar el espacio restante
-                Text(
-                    text       = nombre,
-                    style      = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Medium,
-                    color      = if (convienePedir) RojoAlerta
-                    else MaterialTheme.colorScheme.onSurface,
-                    modifier   = Modifier.weight(1f),
-                    maxLines   = 2,
-                    overflow   = TextOverflow.Ellipsis
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text       = nombre,
+                        style      = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        color      = if (convienePedir) RojoAlerta
+                        else MaterialTheme.colorScheme.onSurface,
+                        maxLines   = 2,
+                        overflow   = TextOverflow.Ellipsis
+                    )
+                    fechaCaducidad?.let { epoch ->
+                        val diasRestantes = (epoch - System.currentTimeMillis()) / (1000 * 60 * 60 * 24)
+                        val colorFecha = when {
+                            diasRestantes < 0   -> RojoAlerta
+                            diasRestantes <= 7  -> RojoAlerta
+                            diasRestantes <= 30 -> AmarilloAviso
+                            else                -> MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                        val textoFecha = when {
+                            diasRestantes < 0  -> "Vencido"
+                            diasRestantes == 0L -> "Caduca hoy"
+                            else -> "Cad. ${SimpleDateFormat("dd/MM/yy", java.util.Locale.getDefault()).format(java.util.Date(epoch))}"
+                        }
+                        Text(
+                            text  = textoFecha,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colorFecha
+                        )
+                    }
+                }
                 // Stock
                 Text(
                     text      = formatearDecimal(stockActual),

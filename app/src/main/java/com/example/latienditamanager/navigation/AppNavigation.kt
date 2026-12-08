@@ -62,6 +62,7 @@ fun AppNavigation(
         composable(Rutas.MOVIMIENTOS) {
             MovimientosScreen(
                 movimientoViewModel = movimientoViewModel,
+                productoViewModel   = productoViewModel,
                 onNavigateBack = { navController.popBackStack() }
             )
         }

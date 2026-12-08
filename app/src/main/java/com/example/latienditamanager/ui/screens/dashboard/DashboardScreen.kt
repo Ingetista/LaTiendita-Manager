@@ -37,6 +37,8 @@ fun DashboardScreen(
 ) {
     val stockBajo by productoViewModel.stockBajo.collectAsState()
     val proximosACaducar by productoViewModel.proximosACaducar.collectAsState()
+    var mostrarDialogoStockBajo    by remember { mutableStateOf(false) }
+    var mostrarDialogoCaducidad    by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -113,7 +115,8 @@ fun DashboardScreen(
                     etiqueta    = "Stock bajo",
                     colorFondo  = RojoAlerta.copy(alpha = 0.1f),
                     colorIcono  = RojoAlerta,
-                    colorTexto  = RojoAlerta
+                    colorTexto  = RojoAlerta,
+                    onClick     = { mostrarDialogoStockBajo = true }
                 )
                 TarjetaAlerta(
                     modifier    = Modifier.weight(1f),
@@ -122,7 +125,8 @@ fun DashboardScreen(
                     etiqueta    = "Próx. caducidad",
                     colorFondo  = AmarilloAviso.copy(alpha = 0.1f),
                     colorIcono  = AmarilloAviso,
-                    colorTexto  = AmarilloAviso
+                    colorTexto  = AmarilloAviso,
+                    onClick     = { mostrarDialogoCaducidad = true }
                 )
             }
 
@@ -175,6 +179,31 @@ fun DashboardScreen(
             }
         }
     }
+    if (mostrarDialogoStockBajo) {
+        DialogoProductosAlerta(
+            titulo    = "Productos con stock bajo",
+            productos = stockBajo.map { it.nombre },
+            colorTitulo = RojoAlerta,
+            onDismiss = { mostrarDialogoStockBajo = false }
+        )
+    }
+
+    if (mostrarDialogoCaducidad) {
+        DialogoProductosAlerta(
+            titulo    = "Próximos a caducar",
+            productos = proximosACaducar.map {
+                val dias = ((it.fechaCaducidad ?: 0L) - System.currentTimeMillis()) / (1000 * 60 * 60 * 24)
+                val diasTexto = when {
+                    dias < 0  -> "Vencido"
+                    dias == 0L -> "Hoy"
+                    else      -> "En $dias días"
+                }
+                "${it.nombre}  ·  $diasTexto"
+            },
+            colorTitulo = AmarilloAviso,
+            onDismiss = { mostrarDialogoCaducidad = false }
+        )
+    }
 }
 
 // — Componentes internos —
@@ -187,10 +216,12 @@ private fun TarjetaAlerta(
     etiqueta: String,
     colorFondo: androidx.compose.ui.graphics.Color,
     colorIcono: androidx.compose.ui.graphics.Color,
-    colorTexto: androidx.compose.ui.graphics.Color
+    colorTexto: androidx.compose.ui.graphics.Color,
+    onClick: () -> Unit = {}
 ) {
     Card(
         modifier = modifier,
+        onClick  = onClick,
         colors   = CardDefaults.cardColors(containerColor = colorFondo)
     ) {
         Column(
@@ -265,4 +296,62 @@ private fun BotonNavegacion(
             )
         }
     }
+}
+@Composable
+private fun DialogoProductosAlerta(
+    titulo: String,
+    productos: List<String>,
+    colorTitulo: androidx.compose.ui.graphics.Color,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text       = titulo,
+                fontWeight = FontWeight.Bold,
+                color      = colorTitulo
+            )
+        },
+        text = {
+            if (productos.isEmpty()) {
+                Text(
+                    text  = "No hay productos en esta condición.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 320.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    productos.forEach { texto ->
+                        Row(
+                            verticalAlignment     = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = colorTitulo.copy(alpha = 0.15f),
+                                modifier = Modifier.size(8.dp)
+                            ) {}
+                            Text(
+                                text  = texto,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Cerrar") }
+        }
+    )
 }
