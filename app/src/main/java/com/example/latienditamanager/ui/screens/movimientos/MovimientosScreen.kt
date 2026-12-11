@@ -22,6 +22,11 @@ import com.example.latienditamanager.viewmodel.ProductoViewModel
 import java.text.SimpleDateFormat
 import java.util.*
 
+private enum class ModoSeccionMovimientos(val etiqueta: String) {
+    HISTORIAL("Historial"),
+    MAS_VENDIDOS("Más vendidos")
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MovimientosScreen(
@@ -45,6 +50,15 @@ fun MovimientosScreen(
             val nombre = nombrePorCodigo[movimiento.codigoBarras] ?: movimiento.codigoBarras
             nombre.contains(textoBusqueda, ignoreCase = true)
         }
+    }
+    var modoSeccion by remember { mutableStateOf(ModoSeccionMovimientos.HISTORIAL) }
+    val masVendidosFiltrados = remember(masVendidos, textoBusqueda, nombrePorCodigo) {
+        val base = if (textoBusqueda.isBlank()) masVendidos
+        else masVendidos.filter { resumen ->
+            val nombre = nombrePorCodigo[resumen.codigoBarras] ?: resumen.codigoBarras
+            nombre.contains(textoBusqueda, ignoreCase = true)
+        }
+        base.sortedByDescending { it.totalVendido }
     }
 
 
@@ -166,6 +180,136 @@ fun MovimientosScreen(
                 }
             }
 
+            // — Selector de vista: Historial vs. Todos los más vendidos —
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment     = Alignment.CenterVertically
+                ) {
+                    ModoSeccionMovimientos.entries.forEach { modo ->
+                        FilterChip(
+                            selected = modoSeccion == modo,
+                            onClick  = { modoSeccion = modo },
+                            label    = { Text(modo.etiqueta) }
+                        )
+                    }
+                }
+            }
+
+            when (modoSeccion) {
+                ModoSeccionMovimientos.HISTORIAL -> {
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment     = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text       = "Historial",
+                                style      = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text  = "${movimientosFiltrados.size} registros",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    if (movimientosFiltrados.isEmpty()) {
+                        item {
+                            Box(
+                                modifier         = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 40.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text  = if (textoBusqueda.isBlank())
+                                        "No hay movimientos en este periodo."
+                                    else
+                                        "No se encontró \"$textoBusqueda\".",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    } else {
+                        items(
+                            items = movimientosFiltrados,
+                            key   = { it.id }
+                        ) { movimiento ->
+                            FilaMovimiento(
+                                movimiento     = movimiento,
+                                nombreProducto = nombrePorCodigo[movimiento.codigoBarras] ?: movimiento.codigoBarras,
+                                modifier       = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+
+                ModoSeccionMovimientos.MAS_VENDIDOS -> {
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment     = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text       = "Todos los más vendidos",
+                                style      = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text  = "${masVendidosFiltrados.size} productos",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    if (masVendidosFiltrados.isEmpty()) {
+                        item {
+                            Box(
+                                modifier         = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 40.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text  = if (textoBusqueda.isBlank())
+                                        "No hay ventas registradas en este periodo."
+                                    else
+                                        "No se encontró \"$textoBusqueda\" entre los vendidos.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    } else {
+                        itemsIndexed(
+                            items = masVendidosFiltrados,
+                            key   = { index, resumen -> "top_${index}_${resumen.codigoBarras}" }
+                        ) { indice, resumen ->
+                            FilaProductoMasVendido(
+                                posicion       = indice + 1,
+                                nombreProducto = nombrePorCodigo[resumen.codigoBarras] ?: resumen.codigoBarras,
+                                totalVendido   = resumen.totalVendido,
+                                modifier       = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
             // — Historial de movimientos —
             item {
                 Row(
@@ -207,10 +351,10 @@ fun MovimientosScreen(
                     }
                 }
             } else {
-                items(
+                itemsIndexed(
                     items = movimientosFiltrados,
-                    key   = { it.id }
-                ) { movimiento ->
+                    key   = { index, movimiento -> "hist_${index}_${movimiento.id}" }
+                ) { _, movimiento ->
                     FilaMovimiento(
                         movimiento     = movimiento,
                         nombreProducto = nombrePorCodigo[movimiento.codigoBarras] ?: movimiento.codigoBarras,
@@ -381,6 +525,51 @@ private fun FilaMovimiento(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+    }
+}
+
+@Composable
+private fun FilaProductoMasVendido(
+    posicion: Int,
+    nombreProducto: String,
+    totalVendido: Double,
+    modifier: Modifier = Modifier
+) {
+    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
+
+    Row(
+        modifier              = modifier.fillMaxWidth(),
+        verticalAlignment     = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Surface(
+            shape    = MaterialTheme.shapes.small,
+            color    = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+            modifier = Modifier.size(36.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Text(
+                    text       = "#$posicion",
+                    style      = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color      = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+
+        Text(
+            text       = nombreProducto,
+            style      = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            modifier   = Modifier.weight(1f)
+        )
+
+        Text(
+            text       = "${formatearDecimal(totalVendido)} ud",
+            style      = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold,
+            color      = VerdeStock
+        )
     }
 }
 

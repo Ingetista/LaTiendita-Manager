@@ -23,8 +23,18 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.ViewList
 import androidx.compose.ui.platform.LocalContext
 import com.example.latienditamanager.ui.components.AppTopBar
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 
 private enum class VistaProductos { LISTA, REJILLA }
+
+private enum class CriterioOrdenProductos(val etiqueta: String) {
+    DEFECTO("Por defecto"),
+    CADUCIDAD_CERCANA("Caducidad: más cercana"),
+    CADUCIDAD_LEJANA("Caducidad: más lejana"),
+    MAYOR_STOCK("Mayor stock"),
+    MENOR_STOCK("Menor stock")
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -44,6 +54,22 @@ fun ProductosScreen(
     var productoEditando    by remember { mutableStateOf<ProductoEntity?>(null) }
     var mostrarDialogoNuevo by remember { mutableStateOf(false) }
     var vistaActual by remember { mutableStateOf(VistaProductos.LISTA) }
+    var criterioOrden by remember { mutableStateOf(CriterioOrdenProductos.DEFECTO) }
+    val productosMostrados = remember(productos, criterioOrden) {
+        when (criterioOrden) {
+            CriterioOrdenProductos.DEFECTO -> productos
+            CriterioOrdenProductos.CADUCIDAD_CERCANA -> productos.sortedWith(
+                compareBy<ProductoEntity> { it.fechaCaducidad == null }
+                    .thenBy { it.fechaCaducidad ?: Long.MAX_VALUE }
+            )
+            CriterioOrdenProductos.CADUCIDAD_LEJANA -> productos.sortedWith(
+                compareBy<ProductoEntity> { it.fechaCaducidad == null }
+                    .thenByDescending { it.fechaCaducidad ?: Long.MIN_VALUE }
+            )
+            CriterioOrdenProductos.MAYOR_STOCK -> productos.sortedByDescending { it.stockActual }
+            CriterioOrdenProductos.MENOR_STOCK -> productos.sortedBy { it.stockActual }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -108,8 +134,36 @@ fun ProductosScreen(
                 shape      = MaterialTheme.shapes.medium
             )
 
+            // — Filtros rápidos por caducidad y stock —
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CriterioOrdenProductos.entries.forEach { criterio ->
+                    val seleccionado = criterioOrden == criterio
+                    FilterChip(
+                        selected = seleccionado,
+                        onClick = { criterioOrden = criterio },
+                        label = {
+                            Text(
+                                text = criterio.etiqueta,
+                                maxLines = 1
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primary,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                        )
+                    )
+                }
+            }
+
             // — Lista de productos —
-            if (productos.isEmpty()) {
+            if (productosMostrados.isEmpty()) {
                 EstadoVacio(
                     mensaje = if (textoBusqueda.isBlank())
                         "No hay productos registrados.\nImporta un CSV o añade uno manualmente."
@@ -123,7 +177,7 @@ fun ProductosScreen(
                             contentPadding      = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            items(items = productos, key = { it.codigoBarras }) { producto ->
+                            items(items = productosMostrados, key = { it.codigoBarras }) { producto ->
                                 CardProducto(
                                     producto = producto,
                                     onClick  = { productoEditando = producto }
@@ -133,7 +187,7 @@ fun ProductosScreen(
                     }
                     VistaProductos.REJILLA -> {
                         // Recopilar relaciones de proveedor para todos los productos
-                        val relacionesMap = productos.associate { producto ->
+                        val relacionesMap = productosMostrados.associate { producto ->
                             val relaciones by proveedorViewModel
                                 .obtenerProveedorPrincipalDeProducto(producto.codigoBarras)
                                 .collectAsState(initial = emptyList())
@@ -142,7 +196,7 @@ fun ProductosScreen(
                         }
 
                         VistaRejilla(
-                            productos           = productos,
+                            productos           = productosMostrados,
                             proveedores         = proveedores,
                             relacionesProveedor = relacionesMap,
                             onProductoClick     = { productoEditando = it }

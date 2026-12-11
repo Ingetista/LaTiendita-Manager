@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -197,13 +198,13 @@ fun DialogoProveedor(
                             .collectAsState(initial = 0.0)
 
                         FilaProductoAnalisis(
-                            nombre        = producto?.nombre ?: relacion.codigoBarras,
-                            stockActual   = producto?.stockActual ?: 0.0,
-                            stockMinimo   = producto?.stockMinimo ?: 0.0,
-                            unidad        = producto?.unidadMedida ?: "ud",
-                            totalVendido  = totalVendido,
+                            nombre         = producto?.nombre ?: relacion.codigoBarras,
+                            stockActual    = producto?.stockActual ?: 0.0,
+                            stockMinimo    = producto?.stockMinimo ?: 0.0,
+                            unidad         = producto?.unidadMedida ?: "ud",
+                            totalVendido   = totalVendido,
                             fechaCaducidad = producto?.fechaCaducidad,
-                            onDesvincular = {
+                            onDesvincular  = {
                                 proveedorViewModel.desvincularProducto(relacion)
                             }
                         )
@@ -258,20 +259,28 @@ fun DialogoProveedor(
         }
     )
 
-    // — Diálogo vincular producto — FUERA del AlertDialog principal
+    // — Diálogo vincular productos — FUERA del AlertDialog principal
     if (mostrarVincularProducto) {
-        DialogoVincularProducto(
-            todosLosProductos = todosLosProductos.map { it.codigoBarras to it.nombre },
-            onVincular        = { codigoBarras, precioCompra, precioVenta ->
-                proveedorViewModel.vincularProducto(
-                    ProductoProveedorEntity(
-                        codigoBarras = codigoBarras,
-                        proveedorId  = proveedor.id,
-                        precioCompra = precioCompra,
-                        precioVenta  = precioVenta,
-                        esPrincipal  = productosRelacion.isEmpty()
+        // Códigos ya vinculados para excluirlos
+        val yaVinculados = productosRelacion.map { it.codigoBarras }.toSet()
+        val disponibles  = todosLosProductos
+            .filter { it.codigoBarras !in yaVinculados }
+            .map    { it.codigoBarras to it.nombre }
+
+        DialogoVincularProductos(
+            todosLosProductos = disponibles,
+            onVincular        = { codigosSeleccionados ->
+                codigosSeleccionados.forEach { codigo ->
+                    proveedorViewModel.vincularProducto(
+                        ProductoProveedorEntity(
+                            codigoBarras = codigo,
+                            proveedorId  = proveedor.id,
+                            precioCompra = 0.0,
+                            precioVenta  = 0.0,
+                            esPrincipal  = productosRelacion.isEmpty()
+                        )
                     )
-                )
+                }
                 mostrarVincularProducto = false
             },
             onDismiss = { mostrarVincularProducto = false }
@@ -344,7 +353,7 @@ private fun FilaProductoAnalisis(
                     .padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Nombre — weight para ocupar el espacio restante
+                // Nombre + fecha de caducidad
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text       = nombre,
@@ -364,7 +373,7 @@ private fun FilaProductoAnalisis(
                             else                -> MaterialTheme.colorScheme.onSurfaceVariant
                         }
                         val textoFecha = when {
-                            diasRestantes < 0  -> "Vencido"
+                            diasRestantes < 0   -> "Vencido"
                             diasRestantes == 0L -> "Caduca hoy"
                             else -> "Cad. ${SimpleDateFormat("dd/MM/yy", java.util.Locale.getDefault()).format(java.util.Date(epoch))}"
                         }
@@ -441,18 +450,14 @@ private fun formatearDecimal(valor: Double): String =
     if (valor == valor.toLong().toDouble()) valor.toLong().toString()
     else String.format("%.2f", valor)
 
-// — Diálogo vincular producto con búsqueda —
+// — Diálogo vincular MÚLTIPLES productos con checkboxes y búsqueda —
 @Composable
-private fun DialogoVincularProducto(
+private fun DialogoVincularProductos(
     todosLosProductos: List<Pair<String, String>>,
-    onVincular: (String, Double, Double) -> Unit,
+    onVincular: (List<String>) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var productoSeleccionado by remember {
-        mutableStateOf(todosLosProductos.firstOrNull())
-    }
-    var precioCompra  by remember { mutableStateOf("") }
-    var precioVenta   by remember { mutableStateOf("") }
+    val seleccionados = remember { mutableStateListOf<String>() }
     var textoBusqueda by remember { mutableStateOf("") }
 
     val productosFiltrados = remember(textoBusqueda) {
@@ -464,37 +469,71 @@ private fun DialogoVincularProducto(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Vincular producto", fontWeight = FontWeight.Bold) },
-        text  = {
+        title = {
+            Column {
+                Text("Vincular productos", fontWeight = FontWeight.Bold)
+                if (seleccionados.isNotEmpty()) {
+                    Text(
+                        text  = "${seleccionados.size} seleccionado${if (seleccionados.size == 1) "" else "s"}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        },
+        text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+
+                // Búsqueda
                 OutlinedTextField(
                     value         = textoBusqueda,
                     onValueChange = { textoBusqueda = it },
                     label         = { Text("Buscar producto") },
                     modifier      = Modifier.fillMaxWidth(),
-                    singleLine    = true
+                    singleLine    = true,
+                    trailingIcon  = {
+                        if (textoBusqueda.isNotBlank()) {
+                            IconButton(onClick = { textoBusqueda = "" }) {
+                                Icon(
+                                    imageVector        = Icons.Default.Close,
+                                    contentDescription = "Limpiar"
+                                )
+                            }
+                        }
+                    }
                 )
+
+                // Lista con checkboxes
                 Column(
                     modifier = Modifier
-                        .heightIn(max = 180.dp)
+                        .heightIn(max = 300.dp)
                         .verticalScroll(rememberScrollState())
                 ) {
                     if (productosFiltrados.isEmpty()) {
                         Text(
-                            text     = "Sin resultados",
+                            text     = if (todosLosProductos.isEmpty())
+                                "Todos los productos ya están vinculados"
+                            else
+                                "Sin resultados",
                             style    = MaterialTheme.typography.bodySmall,
                             color    = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(vertical = 8.dp)
                         )
                     } else {
                         productosFiltrados.forEach { (codigo, nombre) ->
+                            val estaSeleccionado = codigo in seleccionados
                             Row(
-                                modifier          = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 2.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                RadioButton(
-                                    selected = productoSeleccionado?.first == codigo,
-                                    onClick  = { productoSeleccionado = codigo to nombre }
+                                Checkbox(
+                                    checked         = estaSeleccionado,
+                                    onCheckedChange = {
+                                        if (estaSeleccionado) seleccionados.remove(codigo)
+                                        else seleccionados.add(codigo)
+                                    }
                                 )
                                 Text(
                                     text     = nombre,
@@ -502,30 +541,12 @@ private fun DialogoVincularProducto(
                                     modifier = Modifier.weight(1f)
                                 )
                             }
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
+                            )
                         }
                     }
                 }
-                HorizontalDivider()
-                OutlinedTextField(
-                    value         = precioCompra,
-                    onValueChange = { precioCompra = it },
-                    label         = { Text("Precio compra (€)") },
-                    modifier      = Modifier.fillMaxWidth(),
-                    singleLine    = true,
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal
-                    )
-                )
-                OutlinedTextField(
-                    value         = precioVenta,
-                    onValueChange = { precioVenta = it },
-                    label         = { Text("Precio venta (€)") },
-                    modifier      = Modifier.fillMaxWidth(),
-                    singleLine    = true,
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal
-                    )
-                )
             }
         },
         confirmButton = {
@@ -533,15 +554,11 @@ private fun DialogoVincularProducto(
                 TextButton(onClick = onDismiss) { Text("Cancelar") }
                 Spacer(Modifier.width(8.dp))
                 Button(
-                    onClick = {
-                        val codigo = productoSeleccionado?.first ?: return@Button
-                        onVincular(
-                            codigo,
-                            precioCompra.toDoubleOrNull() ?: 0.0,
-                            precioVenta.toDoubleOrNull()  ?: 0.0
-                        )
-                    }
-                ) { Text("Vincular") }
+                    onClick  = { if (seleccionados.isNotEmpty()) onVincular(seleccionados.toList()) },
+                    enabled  = seleccionados.isNotEmpty()
+                ) {
+                    Text("Vincular (${seleccionados.size})")
+                }
             }
         }
     )
