@@ -1,10 +1,13 @@
 package com.example.latienditamanager.ui.screens.movimientos
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -61,14 +64,84 @@ fun MovimientosScreen(
         base.sortedByDescending { it.totalVendido }
     }
 
+    // — Modo selección —
+    var modoSeleccion by remember { mutableStateOf(false) }
+    val idsSeleccionados = remember { mutableStateListOf<Int>() }
+
+    // Suma de cantidades de los movimientos seleccionados (en valor absoluto,
+    // para que ventas y entradas sumen como unidades positivas)
+    val totalSeleccionado = remember(idsSeleccionados.toList(), movimientosFiltrados) {
+        val ids = idsSeleccionados.toSet()
+        movimientosFiltrados
+            .filter { it.id in ids }
+            .sumOf { kotlin.math.abs(it.cantidad) }
+    }
+
+    fun salirDeModoSeleccion() {
+        modoSeleccion = false
+        idsSeleccionados.clear()
+    }
 
     Scaffold(
         topBar = {
             AppTopBar(
-                titulo         = "Movimientos",
-                onNavigateBack = onNavigateBack
+                titulo         = if (modoSeleccion) "${idsSeleccionados.size} seleccionados" else "Movimientos",
+                onNavigateBack = if (modoSeleccion) ({ salirDeModoSeleccion() }) else onNavigateBack,
+                acciones = {
+                    if (modoSeleccion) {
+                        IconButton(onClick = { salirDeModoSeleccion() }) {
+                            Icon(
+                                imageVector        = Icons.Default.Close,
+                                contentDescription = "Cancelar selección",
+                                tint               = TextoBlanco
+                            )
+                        }
+                    } else {
+                        IconButton(onClick = { modoSeleccion = true }) {
+                            Icon(
+                                imageVector        = Icons.Default.CheckCircle,
+                                contentDescription = "Seleccionar movimientos",
+                                tint               = TextoBlanco
+                            )
+                        }
+                    }
+                }
             )
         },
+        bottomBar = {
+            if (modoSeleccion && idsSeleccionados.isNotEmpty()) {
+                Surface(
+                    modifier       = Modifier.navigationBarsPadding(),
+                    color          = MaterialTheme.colorScheme.primaryContainer,
+                    tonalElevation = 4.dp
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment     = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text  = "${idsSeleccionados.size} seleccionados",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                            )
+                            Text(
+                                text       = "Total: ${formatearDecimal(totalSeleccionado)} ud",
+                                style      = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color      = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                        TextButton(onClick = { idsSeleccionados.clear() }) {
+                            Text("Limpiar")
+                        }
+                    }
+                }
+            }
+        }
     ) { paddingValues ->
         LazyColumn(
             modifier = Modifier
@@ -150,8 +223,44 @@ fun MovimientosScreen(
                 )
             }
 
-            // — Ranking más vendidos —
-            if (masVendidos.isNotEmpty()) {
+            // — Checkbox maestro: seleccionar todos los resultados de la búsqueda —
+            // Solo aparece en modo selección y dentro de la pestaña Historial,
+            // que es donde tiene sentido sumar cantidades.
+            if (modoSeleccion && modoSeccion == ModoSeccionMovimientos.HISTORIAL && movimientosFiltrados.isNotEmpty()) {
+                item {
+                    val todosSeleccionados = movimientosFiltrados.all { it.id in idsSeleccionados }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = todosSeleccionados,
+                            onCheckedChange = { marcar ->
+                                if (marcar) {
+                                    val idsNuevos = movimientosFiltrados.map { it.id }
+                                    idsSeleccionados.clear()
+                                    idsSeleccionados.addAll(idsNuevos)
+                                } else {
+                                    idsSeleccionados.clear()
+                                }
+                            }
+                        )
+                        Text(
+                            text  = if (textoBusqueda.isBlank())
+                                "Seleccionar todos (${movimientosFiltrados.size})"
+                            else
+                                "Seleccionar todos los resultados (${movimientosFiltrados.size})",
+                            style      = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+            }
+
+            // — Ranking más vendidos — se oculta en modo selección para no estorbar —
+            if (!modoSeleccion && masVendidos.isNotEmpty()) {
                 item {
                     Text(
                         text       = "Más vendidos en el periodo",
@@ -246,9 +355,28 @@ fun MovimientosScreen(
                             key   = { it.id }
                         ) { movimiento ->
                             FilaMovimiento(
-                                movimiento     = movimiento,
-                                nombreProducto = nombrePorCodigo[movimiento.codigoBarras] ?: movimiento.codigoBarras,
-                                modifier       = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                                movimiento        = movimiento,
+                                nombreProducto    = nombrePorCodigo[movimiento.codigoBarras] ?: movimiento.codigoBarras,
+                                modoSeleccion     = modoSeleccion,
+                                estaSeleccionado  = movimiento.id in idsSeleccionados,
+                                onToggleSeleccion = {
+                                    if (movimiento.id in idsSeleccionados)
+                                        idsSeleccionados.remove(movimiento.id)
+                                    else
+                                        idsSeleccionados.add(movimiento.id)
+                                },
+                                onClickFila = {
+                                    if (modoSeleccion) {
+                                        if (movimiento.id in idsSeleccionados)
+                                            idsSeleccionados.remove(movimiento.id)
+                                        else
+                                            idsSeleccionados.add(movimiento.id)
+                                    } else {
+                                        modoSeleccion = true
+                                        idsSeleccionados.add(movimiento.id)
+                                    }
+                                },
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                             )
                         }
                     }
@@ -307,59 +435,6 @@ fun MovimientosScreen(
                             )
                         }
                     }
-                }
-            }
-
-            // — Historial de movimientos —
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment     = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text       = "Historial",
-                        style      = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text  = "${movimientosFiltrados.size} registros",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            if (movimientosFiltrados.isEmpty()) {
-                item {
-                    Box(
-                        modifier         = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 40.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text  = if (textoBusqueda.isBlank())
-                                "No hay movimientos en este periodo."
-                            else
-                                "No se encontró \"$textoBusqueda\".",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            } else {
-                itemsIndexed(
-                    items = movimientosFiltrados,
-                    key   = { index, movimiento -> "hist_${index}_${movimiento.id}" }
-                ) { _, movimiento ->
-                    FilaMovimiento(
-                        movimiento     = movimiento,
-                        nombreProducto = nombrePorCodigo[movimiento.codigoBarras] ?: movimiento.codigoBarras,
-                        modifier       = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                    )
                 }
             }
         }
@@ -422,6 +497,10 @@ private fun CardMasVendido(
 private fun FilaMovimiento(
     movimiento: MovimientoEntity,
     nombreProducto: String,
+    modoSeleccion: Boolean = false,
+    estaSeleccionado: Boolean = false,
+    onToggleSeleccion: () -> Unit = {},
+    onClickFila: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val esEntrada = movimiento.tipo == TipoMovimiento.ENTRADA ||
@@ -451,10 +530,25 @@ private fun FilaMovimiento(
     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
 
     Row(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .let {
+                if (modoSeleccion)
+                    it.clickableSinRipple { onClickFila() }
+                else
+                    it
+            },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // — Checkbox — solo visible en modo selección —
+        if (modoSeleccion) {
+            Checkbox(
+                checked         = estaSeleccionado,
+                onCheckedChange = { onToggleSeleccion() }
+            )
+        }
+
         // Icono tipo
         Surface(
             shape = MaterialTheme.shapes.small,
@@ -581,3 +675,13 @@ private fun formatearDecimal(valor: Double): String =
     if (valor == valor.toLong().toDouble())
         valor.toLong().toString()
     else String.format("%.2f", valor)
+
+// Clickable sin el efecto ripple — usado en modo selección para que el toque
+// en cualquier parte de la fila (no solo el checkbox) alterne la selección
+@Composable
+private fun Modifier.clickableSinRipple(onClick: () -> Unit): Modifier =
+    this.clickable(
+        interactionSource = remember { MutableInteractionSource() },
+        indication = null,
+        onClick = onClick
+    )
