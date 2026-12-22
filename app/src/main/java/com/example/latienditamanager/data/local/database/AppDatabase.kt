@@ -10,19 +10,22 @@ import com.example.latienditamanager.data.local.dao.MovimientoDao
 import com.example.latienditamanager.data.local.dao.ProductoDao
 import com.example.latienditamanager.data.local.dao.ProductoProveedorDao
 import com.example.latienditamanager.data.local.dao.ProveedorDao
+import com.example.latienditamanager.data.local.dao.UltimaImportacionDao
 import com.example.latienditamanager.data.local.entity.MovimientoEntity
 import com.example.latienditamanager.data.local.entity.ProductoEntity
 import com.example.latienditamanager.data.local.entity.ProductoProveedorEntity
 import com.example.latienditamanager.data.local.entity.ProveedorEntity
+import com.example.latienditamanager.data.local.entity.UltimaImportacionEntity
 
 @Database(
     entities = [
         ProductoEntity::class,
         ProveedorEntity::class,
         ProductoProveedorEntity::class,
-        MovimientoEntity::class
+        MovimientoEntity::class,
+        UltimaImportacionEntity::class,
     ],
-    version = 4,                // ← era 3
+    version = 6,                // ← era 5
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -31,6 +34,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun proveedorDao(): ProveedorDao
     abstract fun productoProveedorDao(): ProductoProveedorDao
     abstract fun movimientoDao(): MovimientoDao
+    abstract fun ultimaImportacionDao(): UltimaImportacionDao
 
     companion object {
 
@@ -61,6 +65,28 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    "ALTER TABLE movimientos ADD COLUMN loteImportacionId TEXT"
+                )
+            }
+        }
+
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    """
+            CREATE TABLE IF NOT EXISTS ultima_importacion (
+                id INTEGER NOT NULL PRIMARY KEY,
+                loteImportacionId TEXT NOT NULL,
+                productosNuevosJson TEXT NOT NULL
+            )
+            """
+                )
+            }
+        }
+
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
@@ -71,7 +97,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "latienditamanager.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)   // ← añadida 3_4
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)   // ← añadida 5_6
                     .build().also { INSTANCE = it }
             }
         }

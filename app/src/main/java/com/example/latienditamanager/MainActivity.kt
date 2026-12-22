@@ -43,7 +43,8 @@ class MainActivity : ComponentActivity() {
         )
         val importacionRepository = ImportacionRepository(
             database.productoDao(),
-            database.movimientoDao()
+            database.movimientoDao(),
+            database.ultimaImportacionDao()
         )
         // 3. Factory y ViewModels
         val factory = ViewModelFactory(

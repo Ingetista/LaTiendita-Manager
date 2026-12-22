@@ -17,6 +17,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.latienditamanager.ui.components.AppTopBar
 import com.example.latienditamanager.ui.theme.*
+import com.example.latienditamanager.viewmodel.EstadoDeshacer
 import com.example.latienditamanager.viewmodel.EstadoImportacion
 import com.example.latienditamanager.viewmodel.ImportacionViewModel
 import com.example.latienditamanager.viewmodel.MovimientoViewModel
@@ -31,7 +32,10 @@ fun ImportacionScreen(
     onNavigateBack: () -> Unit
 ) {
     val context = LocalContext.current
-    val estado  by importacionViewModel.estado.collectAsState()
+    val estado          by importacionViewModel.estado.collectAsState()
+    val estadoDeshacer  by importacionViewModel.estadoDeshacer.collectAsState()
+
+    var mostrarConfirmDeshacer by remember { mutableStateOf(false) }
 
     // Launcher del selector de archivos del sistema
     val selectorArchivo = rememberLauncherForActivityResult(
@@ -93,6 +97,7 @@ fun ImportacionScreen(
             Button(
                 onClick  = {
                     importacionViewModel.resetearEstado()
+                    importacionViewModel.resetearEstadoDeshacer()
                     selectorArchivo.launch("text/*")
                 },
                 modifier = Modifier
@@ -116,7 +121,7 @@ fun ImportacionScreen(
                 )
             }
 
-            // — Panel de estado —
+            // — Panel de estado de importación —
             AnimatedVisibility(
                 visible = estado !is EstadoImportacion.Inactivo,
                 enter   = fadeIn() + slideInVertically(),
@@ -127,10 +132,12 @@ fun ImportacionScreen(
                     is EstadoImportacion.Exito    -> PanelExito(
                         productosNuevos        = s.productosNuevos,
                         movimientosRegistrados = s.movimientosRegistrados,
+                        sePuedeDeshacer        = s.sePuedeDeshacer,
                         onImportarOtro         = {
                             importacionViewModel.resetearEstado()
                             selectorArchivo.launch("text/*")
-                        }
+                        },
+                        onDeshacer             = { mostrarConfirmDeshacer = true }
                     )
                     is EstadoImportacion.Error -> PanelError(
                         mensaje    = s.mensaje,
@@ -142,7 +149,59 @@ fun ImportacionScreen(
                     else -> {}
                 }
             }
+
+            // — Panel de resultado de deshacer —
+            AnimatedVisibility(
+                visible = estadoDeshacer !is EstadoDeshacer.Inactivo,
+                enter   = fadeIn() + slideInVertically(),
+                exit    = fadeOut()
+            ) {
+                when (val d = estadoDeshacer) {
+                    is EstadoDeshacer.Deshaciendo -> PanelDeshaciendo()
+                    is EstadoDeshacer.Exito       -> PanelDeshacerExito(
+                        productosEliminados   = d.productosEliminados,
+                        movimientosEliminados = d.movimientosEliminados
+                    )
+                    is EstadoDeshacer.Error -> PanelError(
+                        mensaje      = d.mensaje,
+                        onReintentar = { importacionViewModel.resetearEstadoDeshacer() }
+                    )
+                    else -> {}
+                }
+            }
         }
+    }
+
+    // — Confirmación antes de deshacer —
+    if (mostrarConfirmDeshacer) {
+        AlertDialog(
+            onDismissRequest = { mostrarConfirmDeshacer = false },
+            title = {
+                Text("Deshacer importación", fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Text(
+                    "Esto revertirá el stock afectado por la última importación y " +
+                            "eliminará sus ventas registradas. Los productos nuevos creados " +
+                            "por esa importación se borrarán por completo.\n\n" +
+                            "Esta acción no se puede deshacer."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        importacionViewModel.deshacerUltimaImportacion()
+                        mostrarConfirmDeshacer = false
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = RojoAlerta)
+                ) { Text("Deshacer") }
+            },
+            dismissButton = {
+                TextButton(onClick = { mostrarConfirmDeshacer = false }) {
+                    Text("Cancelar")
+                }
+            }
+        )
     }
 }
 
@@ -189,7 +248,9 @@ private fun PanelCargando() {
 private fun PanelExito(
     productosNuevos: Int,
     movimientosRegistrados: Int,
-    onImportarOtro: () -> Unit
+    sePuedeDeshacer: Boolean,
+    onImportarOtro: () -> Unit,
+    onDeshacer: () -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -253,6 +314,97 @@ private fun PanelExito(
             ) {
                 Text("Importar otro archivo")
             }
+
+            // — Botón deshacer — solo si esta importación aún se puede revertir —
+            if (sePuedeDeshacer) {
+                TextButton(
+                    onClick  = onDeshacer,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors   = ButtonDefaults.textButtonColors(contentColor = RojoAlerta)
+                ) {
+                    Icon(
+                        imageVector        = Icons.Default.Refresh,
+                        contentDescription = null,
+                        modifier           = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text("Deshacer esta importación")
+                }
+            }
+        }
+    }
+}
+
+// — Panel: deshaciendo —
+@Composable
+private fun PanelDeshaciendo() {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors   = CardDefaults.cardColors(
+            containerColor = RojoAlerta.copy(alpha = 0.08f)
+        )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+            verticalAlignment     = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            CircularProgressIndicator(
+                modifier    = Modifier.size(28.dp),
+                color       = RojoAlerta,
+                strokeWidth = 3.dp
+            )
+            Text(
+                text       = "Deshaciendo importación...",
+                style      = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+                color      = RojoAlerta
+            )
+        }
+    }
+}
+
+// — Panel: deshacer exitoso —
+@Composable
+private fun PanelDeshacerExito(
+    productosEliminados: Int,
+    movimientosEliminados: Int
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors   = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                verticalAlignment      = Alignment.CenterVertically,
+                horizontalArrangement  = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(
+                    imageVector        = Icons.Default.CheckCircle,
+                    contentDescription = null,
+                    tint               = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text       = "Importación deshecha",
+                    style      = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Text(
+                text  = "Se revirtió el stock de $movimientosEliminados ventas" +
+                        if (productosEliminados > 0)
+                            " y se eliminaron $productosEliminados productos que se habían creado en esa importación."
+                        else ".",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
@@ -288,7 +440,7 @@ private fun PanelError(
                     modifier           = Modifier.size(28.dp)
                 )
                 Text(
-                    text       = "Error en la importación",
+                    text       = "Error",
                     style      = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color      = RojoAlerta
@@ -308,7 +460,7 @@ private fun PanelError(
                     contentColor = RojoAlerta
                 )
             ) {
-                Text("Reintentar")
+                Text("Cerrar")
             }
         }
     }

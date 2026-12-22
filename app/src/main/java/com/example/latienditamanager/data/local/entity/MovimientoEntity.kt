@@ -23,7 +23,8 @@ data class MovimientoEntity(
     val cantidad: Double,               // Positivo = entrada, negativo = salida
     val fecha: Long,                    // Epoch millis
     val notas: String = "",
-    val origenCsv: Boolean = false      // true si vino de importación, false si es manual
+    val origenCsv: Boolean = false,      // true si vino de importación, false si es manual
+    val loteImportacionId: String? = null   // ← nuevo
 )
 
 enum class TipoMovimiento {

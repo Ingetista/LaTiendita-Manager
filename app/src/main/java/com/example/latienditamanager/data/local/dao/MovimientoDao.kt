@@ -83,6 +83,12 @@ interface MovimientoDao {
         desde: Long,
         hasta: Long
     ): Flow<Double>
+
+    @Query("SELECT * FROM movimientos WHERE loteImportacionId = :loteId")
+    suspend fun obtenerPorLote(loteId: String): List<MovimientoEntity>
+
+    @Query("DELETE FROM movimientos WHERE loteImportacionId = :loteId")
+    suspend fun eliminarPorLote(loteId: String)
 }
 
 // Clase auxiliar para la query de más vendidos

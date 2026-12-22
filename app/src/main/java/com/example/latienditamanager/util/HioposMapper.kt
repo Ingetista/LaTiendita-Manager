@@ -3,10 +3,12 @@ package com.example.latienditamanager.util
 import com.example.latienditamanager.data.local.entity.MovimientoEntity
 import com.example.latienditamanager.data.local.entity.ProductoEntity
 import com.example.latienditamanager.data.local.entity.TipoMovimiento
+import java.util.UUID
 
 data class ResultadoMapeo(
     val productosNuevos: List<ProductoEntity>,      // no estaban en la BD
-    val movimientos: List<MovimientoEntity>          // ventas del día
+    val movimientos: List<MovimientoEntity>,         // ventas del día
+    val loteImportacionId: String                    // identificador único de esta importación
 )
 
 object HioposMapper {
@@ -18,6 +20,8 @@ object HioposMapper {
         productosExistentes: Set<String>,
         fechaImportacion: Long = System.currentTimeMillis()
     ): ResultadoMapeo {
+
+        val loteId = UUID.randomUUID().toString()
 
         val productosNuevos = mutableListOf<ProductoEntity>()
         val movimientos     = mutableListOf<MovimientoEntity>()
@@ -38,22 +42,24 @@ object HioposMapper {
                 )
             }
 
-            // Crear el movimiento de venta
+            // Crear el movimiento de venta, marcado con el lote de esta importación
             movimientos.add(
                 MovimientoEntity(
-                    codigoBarras  = clave,
-                    tipo          = TipoMovimiento.VENTA,
-                    cantidad      = fila.unidades.toDouble(),
-                    fecha         = fechaImportacion,
-                    notas         = "Importado desde Hiopos",
-                    origenCsv     = true
+                    codigoBarras       = clave,
+                    tipo               = TipoMovimiento.VENTA,
+                    cantidad           = fila.unidades.toDouble(),
+                    fecha              = fechaImportacion,
+                    notas              = "Importado desde Hiopos",
+                    origenCsv          = true,
+                    loteImportacionId  = loteId
                 )
             )
         }
 
         return ResultadoMapeo(
-            productosNuevos = productosNuevos,
-            movimientos     = movimientos
+            productosNuevos    = productosNuevos,
+            movimientos        = movimientos,
+            loteImportacionId  = loteId
         )
     }
 }
