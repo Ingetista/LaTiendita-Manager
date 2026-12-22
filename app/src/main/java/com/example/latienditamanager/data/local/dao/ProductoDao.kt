@@ -29,7 +29,7 @@ interface ProductoDao {
     fun buscarPorNombre(nombre: String): Flow<List<ProductoEntity>>
 
     // Productos con stock por debajo del mínimo — para alertas
-    @Query("SELECT * FROM productos WHERE stockActual <= stockMinimo AND activo = 1")
+    @Query("SELECT * FROM productos WHERE stockActual <= stockMinimo AND activo = 1 AND ignorarAlertaStock = 0")
     fun obtenerStockBajo(): Flow<List<ProductoEntity>>
 
     // Agrega esta línea al final de la interfaz ProductoDao

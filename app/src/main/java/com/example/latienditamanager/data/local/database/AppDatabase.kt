@@ -22,7 +22,7 @@ import com.example.latienditamanager.data.local.entity.ProveedorEntity
         ProductoProveedorEntity::class,
         MovimientoEntity::class
     ],
-    version = 3,                // ← era 2
+    version = 4,                // ← era 3
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -53,6 +53,14 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    "ALTER TABLE productos ADD COLUMN ignorarAlertaStock INTEGER NOT NULL DEFAULT 0"
+                )
+            }
+        }
+
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
@@ -63,7 +71,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "latienditamanager.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)   // ← ambas migraciones
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)   // ← añadida 3_4
                     .build().also { INSTANCE = it }
             }
         }

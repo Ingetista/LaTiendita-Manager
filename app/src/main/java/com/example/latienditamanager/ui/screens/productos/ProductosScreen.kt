@@ -25,6 +25,8 @@ import androidx.compose.ui.platform.LocalContext
 import com.example.latienditamanager.ui.components.AppTopBar
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 
 private enum class VistaProductos { LISTA, REJILLA }
 
@@ -180,7 +182,8 @@ fun ProductosScreen(
                             items(items = productosMostrados, key = { it.codigoBarras }) { producto ->
                                 CardProducto(
                                     producto = producto,
-                                    onClick  = { productoEditando = producto }
+                                    onClick  = { productoEditando = producto },
+                                    onAlternarIgnorar = { productoViewModel.alternarIgnorarAlerta(producto) }
                                 )
                             }
                         }
@@ -267,16 +270,21 @@ fun ProductosScreen(
 }
 
 // — Card de producto —
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CardProducto(
     producto: ProductoEntity,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onAlternarIgnorar: () -> Unit
 ) {
-    val stockBajo        = producto.stockActual <= producto.stockMinimo
+    val stockBajo        = producto.stockActual <= producto.stockMinimo && !producto.ignorarAlertaStock
     val proximaCaducidad = producto.fechaCaducidad?.let { estaProximaACaducar(it) } == true
     val vencida          = producto.fechaCaducidad?.let { estaVencida(it) } == true
+    var mostrarMenu       by remember { mutableStateOf(false) }
 
     val colorFondoCard = when {
+        producto.ignorarAlertaStock && producto.stockActual <= producto.stockMinimo ->
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
         stockBajo || vencida -> RojoAlerta.copy(alpha = 0.05f)
         proximaCaducidad     -> AmarilloAviso.copy(alpha = 0.08f)
         else                 -> MaterialTheme.colorScheme.surface
@@ -288,70 +296,112 @@ private fun CardProducto(
         else                 -> MaterialTheme.colorScheme.outline
     }
 
-    Card(
-        onClick  = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        colors   = CardDefaults.cardColors(containerColor = colorFondoCard),
-        border   = androidx.compose.foundation.BorderStroke(
-            width = if (stockBajo || proximaCaducidad || vencida) 1.5.dp else 0.5.dp,
-            color = colorBorde
-        )
-    ) {
-        Row(
-            modifier          = Modifier.fillMaxWidth().padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
+    Box {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .combinedClickable(
+                    onClick     = onClick,
+                    onLongClick = { mostrarMenu = true }
+                ),
+            colors   = CardDefaults.cardColors(containerColor = colorFondoCard),
+            border   = androidx.compose.foundation.BorderStroke(
+                width = if (stockBajo || proximaCaducidad || vencida) 1.5.dp else 0.5.dp,
+                color = colorBorde
+            )
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment      = Alignment.CenterVertically,
-                    horizontalArrangement  = Arrangement.spacedBy(6.dp)
-                ) {
-                    if (stockBajo) {
-                        Icon(
-                            imageVector        = Icons.Default.Warning,
-                            contentDescription = "Stock bajo",
-                            tint               = RojoAlerta,
-                            modifier           = Modifier.size(16.dp)
+            Row(
+                modifier          = Modifier.fillMaxWidth().padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        verticalAlignment      = Alignment.CenterVertically,
+                        horizontalArrangement  = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (stockBajo) {
+                            Icon(
+                                imageVector        = Icons.Default.Warning,
+                                contentDescription = "Stock bajo",
+                                tint               = RojoAlerta,
+                                modifier           = Modifier.size(16.dp)
+                            )
+                        }
+                        if (producto.ignorarAlertaStock) {
+                            Icon(
+                                imageVector        = Icons.Default.NotificationsOff,
+                                contentDescription = "Alerta ignorada",
+                                tint               = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier           = Modifier.size(14.dp)
+                            )
+                        }
+                        Text(
+                            text       = producto.nombre,
+                            style      = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color      = if (stockBajo) RojoAlerta
+                            else MaterialTheme.colorScheme.onSurface
                         )
                     }
-                    Text(
-                        text       = producto.nombre,
-                        style      = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color      = if (stockBajo) RojoAlerta
-                        else MaterialTheme.colorScheme.onSurface
-                    )
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        EtiquetaValor(
+                            etiqueta   = "Stock",
+                            valor      = "${formatearDecimal(producto.stockActual)} ${producto.unidadMedida}",
+                            colorValor = if (stockBajo) RojoAlerta else VerdeStock
+                        )
+                        if (producto.stockMinimo > 0) {
+                            EtiquetaValor(
+                                etiqueta   = "Mín.",
+                                valor      = "${formatearDecimal(producto.stockMinimo)} ${producto.unidadMedida}",
+                                colorValor = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        producto.fechaCaducidad?.let { fecha ->
+                            EtiquetaValor(
+                                etiqueta   = "Caduca",
+                                valor      = formatearFecha(fecha),
+                                colorValor = colorCaducidad(fecha)
+                            )
+                        }
+                    }
                 }
 
-                Spacer(modifier = Modifier.height(4.dp))
-
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    EtiquetaValor(
-                        etiqueta   = "Stock",
-                        valor      = "${formatearDecimal(producto.stockActual)} ${producto.unidadMedida}",
-                        colorValor = if (stockBajo) RojoAlerta else VerdeStock
-                    )
-                    if (producto.stockMinimo > 0) {
-                        EtiquetaValor(
-                            etiqueta   = "Mín.",
-                            valor      = "${formatearDecimal(producto.stockMinimo)} ${producto.unidadMedida}",
-                            colorValor = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    producto.fechaCaducidad?.let { fecha ->
-                        EtiquetaValor(
-                            etiqueta   = "Caduca",
-                            valor      = formatearFecha(fecha),
-                            colorValor = colorCaducidad(fecha)
-                        )
-                    }
-                }
+                Icon(
+                    imageVector        = Icons.Default.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint               = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
+        }
 
-            Icon(
-                imageVector        = Icons.Default.KeyboardArrowRight,
-                contentDescription = null,
-                tint               = MaterialTheme.colorScheme.onSurfaceVariant
+        // — Menú contextual del long press —
+        DropdownMenu(
+            expanded         = mostrarMenu,
+            onDismissRequest = { mostrarMenu = false }
+        ) {
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        if (producto.ignorarAlertaStock)
+                            "Dejar de ignorar alerta de stock"
+                        else
+                            "Ignorar alerta de stock"
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = if (producto.ignorarAlertaStock)
+                            Icons.Default.Notifications else Icons.Default.NotificationsOff,
+                        contentDescription = null
+                    )
+                },
+                onClick = {
+                    onAlternarIgnorar()
+                    mostrarMenu = false
+                }
             )
         }
     }

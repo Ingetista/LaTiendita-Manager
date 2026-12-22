@@ -360,9 +360,7 @@ private fun FilaProductoAnalisis(
                         style      = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.Medium,
                         color      = if (convienePedir) RojoAlerta
-                        else MaterialTheme.colorScheme.onSurface,
-                        maxLines   = 2,
-                        overflow   = TextOverflow.Ellipsis
+                        else MaterialTheme.colorScheme.onSurface
                     )
                     fechaCaducidad?.let { epoch ->
                         val diasRestantes = (epoch - System.currentTimeMillis()) / (1000 * 60 * 60 * 24)

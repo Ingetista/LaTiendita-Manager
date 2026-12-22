@@ -116,4 +116,11 @@ class ProductoViewModel(
         val todosLosProductos = productoRepository.obtenerTodosParaExportar()
         ExportadorCsv.exportar(context, todosLosProductos, proveedores, relaciones)
     }
+
+    fun alternarIgnorarAlerta(producto: ProductoEntity) = viewModelScope.launch {
+        productoRepository.actualizar(
+            producto.copy(ignorarAlertaStock = !producto.ignorarAlertaStock)
+        )
+    }
 }
+
