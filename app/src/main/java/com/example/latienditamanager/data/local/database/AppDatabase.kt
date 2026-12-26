@@ -25,7 +25,7 @@ import com.example.latienditamanager.data.local.entity.UltimaImportacionEntity
         MovimientoEntity::class,
         UltimaImportacionEntity::class,
     ],
-    version = 6,                // ← era 5
+    version = 7,                // ← era 6
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -87,6 +87,14 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    "ALTER TABLE productos ADD COLUMN rutaImagen TEXT"
+                )
+            }
+        }
+
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
@@ -97,7 +105,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "latienditamanager.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)   // ← añadida 5_6
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)   // ← añadida 6_7
                     .build().also { INSTANCE = it }
             }
         }

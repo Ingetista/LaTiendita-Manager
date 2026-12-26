@@ -27,6 +27,12 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import android.graphics.BitmapFactory
 
 private enum class VistaProductos { LISTA, REJILLA }
 
@@ -314,6 +320,24 @@ private fun CardProducto(
                 modifier          = Modifier.fillMaxWidth().padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                // — Miniatura del producto, si tiene imagen asignada —
+                producto.rutaImagen?.let { ruta ->
+                    val bitmap = remember(ruta) {
+                        BitmapFactory.decodeFile(ruta)?.asImageBitmap()
+                    }
+                    if (bitmap != null) {
+                        Image(
+                            bitmap             = bitmap,
+                            contentDescription = "Imagen de ${producto.nombre}",
+                            modifier           = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(10.dp)),
+                            contentScale       = ContentScale.Crop
+                        )
+                        Spacer(Modifier.width(12.dp))
+                    }
+                }
+
                 Column(modifier = Modifier.weight(1f)) {
                     Row(
                         verticalAlignment      = Alignment.CenterVertically,
@@ -477,4 +501,3 @@ private fun colorCaducidad(epoch: Long): androidx.compose.ui.graphics.Color {
         else                -> VerdeStock
     }
 }
-

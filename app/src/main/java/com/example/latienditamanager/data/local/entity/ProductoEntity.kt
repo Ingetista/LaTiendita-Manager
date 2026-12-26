@@ -17,5 +17,6 @@ data class ProductoEntity(
     val impuesto: Double = 0.0,
     val precioCompra: Double = 0.0,
     val precioVenta: Double = 0.0,
-    val ignorarAlertaStock: Boolean = false   // ← nuevo
+    val ignorarAlertaStock: Boolean = false,
+    val rutaImagen: String? = null
 )

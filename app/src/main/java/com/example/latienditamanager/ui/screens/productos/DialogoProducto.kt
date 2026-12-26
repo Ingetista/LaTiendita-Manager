@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import com.example.latienditamanager.data.local.entity.ProductoEntity
 import com.example.latienditamanager.data.local.entity.ProductoProveedorEntity
 import com.example.latienditamanager.data.local.entity.ProveedorEntity
+import com.example.latienditamanager.ui.components.SelectorImagenProducto
 import com.example.latienditamanager.ui.theme.RojoAlerta
 import com.example.latienditamanager.ui.theme.VerdeStock
 import java.text.SimpleDateFormat
@@ -56,6 +57,7 @@ fun DialogoProducto(
     var impuesto by remember { mutableStateOf(
         if (producto.impuesto == 0.0) "" else producto.impuesto.toString()
     ) }
+    var rutaImagen by remember { mutableStateOf(producto.rutaImagen) }
 
     // — Confirmación eliminar —
     if (mostrarConfirmEliminar) {
@@ -139,6 +141,14 @@ fun DialogoProducto(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                SelectorImagenProducto(
+                    rutaImagenActual      = rutaImagen,
+                    onImagenSeleccionada  = { rutaImagen = it },
+                    onImagenEliminada     = { rutaImagen = null }
+                )
+
+                HorizontalDivider()
+
                 OutlinedTextField(
                     value         = nombre,
                     onValueChange = { nombre = it },
@@ -306,8 +316,9 @@ fun DialogoProducto(
                                     unidadMedida   = unidad.ifBlank { "ud" },
                                     fechaCaducidad = parsearFechaDialogo(fechaCad),
                                     impuesto       = impuesto.toDoubleOrNull() ?: 0.0,
-                                    precioCompra   = precioCompra.toDoubleOrNull() ?: 0.0,   // ← nuevo
-                                    precioVenta    = precioVenta.toDoubleOrNull() ?: 0.0     // ← nuevo
+                                    precioCompra   = precioCompra.toDoubleOrNull() ?: 0.0,
+                                    precioVenta    = precioVenta.toDoubleOrNull() ?: 0.0,
+                                    rutaImagen     = rutaImagen   // ← nuevo
                                 )
                             )
                         }

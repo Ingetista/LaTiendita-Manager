@@ -54,10 +54,11 @@ class ImportacionRepository(
         if (filas.isEmpty())
             return ResultadoImportacion.Error("El archivo no contiene ventas válidas")
 
-        val existentes = productoDao.obtenerTodosUnaSola()
-            .map { it.codigoBarras }.toSet()
+        val todosLosProductos = productoDao.obtenerTodosUnaSola()
+        val existentes = todosLosProductos.map { it.codigoBarras }.toSet()
+        val nombrePorCodigo = todosLosProductos.associate { it.codigoBarras to it.nombre }
 
-        val mapeado = HioposMapper.mapear(filas, existentes, fechaImportacion)
+        val mapeado = HioposMapper.mapear(filas, existentes, nombrePorCodigo, fechaImportacion)
 
         if (mapeado.productosNuevos.isNotEmpty())
             productoDao.insertarTodos(mapeado.productosNuevos)
